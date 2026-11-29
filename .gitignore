@@ -19,6 +19,10 @@
 
 # production
 /build
+/worker-dist
+*.tar
+*.tar.gz
+*.tgz
 
 # misc
 .DS_Store
