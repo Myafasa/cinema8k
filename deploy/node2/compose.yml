@@ -26,5 +26,5 @@ services:
       - ../../.env
     environment:
       NODE_ENV: production
-    command: ["node_modules/.bin/tsx", "worker/index.ts"]
+    command: ["node", "worker-dist/worker/index.js"]
     restart: unless-stopped

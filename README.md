@@ -23,6 +23,7 @@ MVP SaaS multi-tenant untuk bioskop. Aplikasi Next.js App Router memakai satu da
    $env:DATABASE_URL = 'postgresql://cinema_migrator:password@localhost:5432/cinema?schema=public'
    npm run db:migrate
    $env:DATABASE_URL = 'postgresql://cinema_runtime:password@localhost:5432/cinema?schema=public'
+   npm run worker:build
    npm run db:seed
    npm run dev
    ```
@@ -109,6 +110,22 @@ Perintah di atas untuk host `amd64`; bila Proxmox memakai arsitektur lain, ganti
 
 ### 3. Salin kode dan isi environment
 
+Jika mengirim source dari Windows, jalankan dari PowerShell di root repo:
+
+```powershell
+./scripts/package-source.ps1
+scp .\cinema-source.tar.gz deploy@<NODE_IP>:/home/deploy/
+```
+
+Arsip mengecualikan `.git`, `node_modules`, `.next`, hasil kompilasi worker, dan arsip image. Di LXC, ekstrak ke `/opt/cinema`:
+
+```sh
+mkdir -p /opt/cinema
+tar -xzf /home/deploy/cinema-source.tar.gz -C /opt/cinema
+```
+
+Untuk mengirim image aplikasi, buat arsip terpisah setelah build berhasil; jangan masukkan arsip image ke arsip source.
+
 Di setiap LXC, clone repo ke path yang sama:
 
 ```sh
@@ -190,21 +207,27 @@ Saat pertama kali berjalan, Compose membuat database dan role. `pg_hba.conf` men
 
 ### 6. Build image dan migrasi dari Node 1
 
-Di Node 1, build image satu kali. Jalankan migrasi dari Node 1 agar asal koneksi diizinkan `pg_hba.conf`:
+Di Node 1, build image aplikasi dan image utilitas terpisah. Image aplikasi berisi web dan worker; Prisma CLI hanya ada pada image utilitas. Jalankan migrasi dari Node 1 agar asal koneksi diizinkan `pg_hba.conf`:
 
 ```sh
 cd /opt/cinema
-docker compose --env-file .env --env-file deploy/node1/cloudflared.env \
-  -f deploy/node1/compose.yml build app
-docker compose --env-file .env --env-file deploy/node1/cloudflared.env \
-  -f deploy/node1/compose.yml run --rm --no-deps \
+docker build --target runner -t cinema-app:local .
+docker build --target tools -t cinema-tools:local .
+docker run --rm --network host \
   -e DATABASE_URL='postgresql://cinema_migrator:<password>@<NODE3_IP>:5432/cinema?schema=public' \
-  app npm run db:migrate
-docker compose --env-file .env --env-file deploy/node1/cloudflared.env \
-  -f deploy/node1/compose.yml run --rm --no-deps app npm run db:seed
+  cinema-tools:local ./node_modules/.bin/prisma migrate deploy
+docker run --rm --network host \
+  -e DATABASE_URL='postgresql://cinema_runtime:<password>@<NODE3_IP>:5432/cinema?schema=public' \
+  cinema-tools:local node worker-dist/prisma/seed.js
 ```
 
-Ganti `<password>` dan `<NODE3_IP>` sesuai `.env`. Migrasi dijalankan satu kali memakai role migrator; seed juga satu kali memakai role runtime.
+Ganti `<password>` dan `<NODE3_IP>` sesuai `.env`. Migrasi dijalankan satu kali memakai role migrator; seed juga satu kali memakai role runtime. Image `cinema-tools` hanya diperlukan di Node 1 saat migrasi atau seed; tidak dikirim ke Node 2.
+
+Sesudah seed selesai, hapus image utilitas agar tidak terus memakai disk Node 1:
+
+```sh
+docker image rm cinema-tools:local
+```
 
 Untuk memakai **image yang sama persis** di kedua node app, ekspor image dari Node 1 lalu pindahkan ke Node 2:
 

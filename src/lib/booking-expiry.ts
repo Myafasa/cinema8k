@@ -1,4 +1,4 @@
-import { prisma, withTenant } from "@/lib/db";
+import { prisma, withTenant } from "./db";
 
 export async function expireExpiredBookings() {
   const tenants = await prisma.tenant.findMany({ select: { id: true } });

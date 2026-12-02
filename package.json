@@ -11,6 +11,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "worker": "tsx worker/index.ts",
+    "worker:build": "tsc --target ES2022 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --strict --outDir worker-dist worker/index.ts prisma/seed.ts",
     "verify:rls": "tsx scripts/verify-rls.ts",
     "verify:booking-race": "tsx scripts/verify-booking-race.ts",
     "verify:booking-expiry": "tsx scripts/verify-booking-expiry.ts",
@@ -24,12 +25,10 @@
     "next": "16.4.6",
     "next-auth": "^5.0.0-beta.32",
     "node-cron": "^4.6.0",
-    "prisma": "^6.19.3",
     "qrcode": "^1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "tailwind-merge": "^3.7.1",
-    "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -41,10 +40,12 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "prisma": "^6.19.3",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5"
   },
   "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "seed": "node worker-dist/prisma/seed.js"
   }
 }
