@@ -36,6 +36,7 @@ COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/worker-dist ./worker-dist
 COPY --from=dependencies /app/node_modules/node-cron ./node_modules/node-cron
+COPY --from=dependencies /app/node_modules/zod ./node_modules/zod
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]
