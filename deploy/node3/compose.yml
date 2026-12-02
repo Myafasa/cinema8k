@@ -9,9 +9,10 @@ services:
       MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD}
       BACKUP_DB_PASSWORD: ${BACKUP_DB_PASSWORD}
     entrypoint: ["/bin/bash", "-ec"]
-    command: |
-      sed -e "s/@@NODE1_IP@@/$${NODE1_IP}/g" -e "s/@@NODE2_IP@@/$${NODE2_IP}/g" /etc/postgresql/pg_hba.conf.template > /tmp/pg_hba.conf
-      exec /usr/local/bin/docker-entrypoint.sh postgres -c hba_file=/tmp/pg_hba.conf -c listen_addresses='*'
+    command:
+      - |
+        sed -e "s|@@NODE1_IP@@|$${NODE1_IP}|g" -e "s|@@NODE2_IP@@|$${NODE2_IP}|g" /etc/postgresql/pg_hba.conf.template > /tmp/pg_hba.conf
+        exec /usr/local/bin/docker-entrypoint.sh postgres -c hba_file=/tmp/pg_hba.conf -c listen_addresses='*'
     env_file:
       - ../../.env
     ports:
@@ -21,7 +22,7 @@ services:
       - ./pg_hba.conf.template:/etc/postgresql/pg_hba.conf.template:ro
       - ./init-roles.sql:/docker-entrypoint-initdb.d/10-roles.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d cinema"]
+      test: ["CMD-SHELL", "PGPASSWORD=$${POSTGRES_PASSWORD} pg_isready -h 127.0.0.1 -U postgres -d cinema"]
       interval: 10s
       timeout: 5s
       retries: 5
